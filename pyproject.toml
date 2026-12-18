@@ -1,0 +1,35 @@
+[project]
+name = "assistant-reunion"
+version = "0.1.0"
+description = "Assistant de réunion : transcription Whisper locale et compte rendu par un LLM, conçu pour les réunions d'associations avec de nombreux intervenants."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "gradio==6.33.0",
+    "langchain-core==1.9.3",
+    # Whisper on this machine: mlx-whisper (through the voice kit) on Apple Silicon, faster-whisper
+    # everywhere else. The kit itself is pure Python; its [mlx] extra installs only on Apple Silicon.
+    "minuscropique-ai-kit[mlx] @ git+https://github.com/nioto22/minuscropique-voice-kit@v0.2.0",
+    "faster-whisper>=1.2,<2; sys_platform != 'darwin' or platform_machine != 'arm64'",
+]
+
+[project.optional-dependencies]
+faster-whisper = ["faster-whisper>=1.2,<2"]  # to try faster-whisper on Apple Silicon too
+dev = ["pytest"]
+
+[project.scripts]
+assistant-reunion = "reunion.app:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+reunion = ["demo/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

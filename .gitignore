@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+
+# Meetings: audio, transcripts and minutes never go into git
+reunions/
+*.wav
+*.mp3
+*.m4a
+*.aiff
+*.aif
+*.ogg
+*.opus
+*.flac
+*.webm
+*.mp4
+# ...except the fictional demo meeting, read by synthetic voices
+!src/reunion/demo/reunion-fictive.ogg
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Local launcher written by docs/prompts/configure.md (settings, never keys)
+lancer.sh
+lancer.ps1

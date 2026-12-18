@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Assistant de réunion, pour les associations</title>
+<meta name="description" content="Un enregistrement de réunion devient un compte rendu par sujet, sur votre ordinateur. Conçu pour les réunions d'associations avec de nombreux intervenants. Libre, sous licence MIT.">
+<meta name="theme-color" content="#f7f3ea">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='3' width='20' height='26' rx='2' fill='%23f7f3ea' stroke='%2322303c' stroke-width='2'/%3E%3Cpath d='M10 10h12M10 15h12M10 20h7' stroke='%23b4532a' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+/* Minutes on paper: paper, ink, and a terracotta pencil for what matters. One colour per voice. */
+:root{
+  --paper:#f7f3ea; --sheet:#fffdf8; --rule:#e4dccb; --ink:#22303c; --soft:#56636e; --mark:#b4532a;
+  --v1:#2f6f8f; --v2:#b4532a; --v3:#6b8f3a; --v4:#7a4f9a; --v5:#c08a1e;
+  --ease:cubic-bezier(.2,0,0,1);
+}
+*,::before,::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd,figure,pre,blockquote{margin:0;padding:0}
+h1,h2,h3{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;line-height:1.12;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(1.9rem,1.4rem + 2vw,2.8rem);letter-spacing:-.01em}
+h3{font-size:1.2rem;line-height:1.3}
+p{max-width:62ch;text-wrap:pretty}
+a{color:inherit;text-decoration-color:var(--mark);text-decoration-thickness:2px;text-underline-offset:.2em}
+a:hover{color:var(--mark)}
+:focus-visible{outline:3px solid var(--mark);outline-offset:3px;border-radius:2px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.875rem}
+.wrap{width:min(100% - 2.5rem,72rem);margin-inline:auto}
+.skip{position:absolute;left:-99rem}
+.skip:focus{left:1rem;top:1rem;z-index:2;background:var(--ink);color:#fff;padding:.5rem 1rem}
+
+.top{display:flex;flex-wrap:wrap;gap:.5rem 2rem;align-items:baseline;justify-content:space-between;padding-block:1.5rem}
+.top strong{font:700 1.2rem Georgia,serif}
+.top ul{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;list-style:none}
+.top a{text-decoration:none;padding-block:.25rem;display:inline-block}
+.top a:hover{text-decoration:underline;text-decoration-color:var(--mark);text-decoration-thickness:2px}
+
+.welcome{display:grid;gap:2.5rem;align-items:center;padding-block:1.5rem 4.5rem}
+.welcome h1{font-size:clamp(2.4rem,1.5rem + 3.4vw,4.2rem);letter-spacing:-.02em;line-height:1.02}
+.welcome h1 span{display:block;color:var(--mark)}
+.welcome .lead{font-size:1.2rem;line-height:1.5;margin-top:1.5rem;max-width:38ch}
+.welcome .actions{display:flex;flex-wrap:wrap;gap:1rem 1.75rem;align-items:center;margin-top:2rem}
+.button{background:var(--ink);color:#fff;text-decoration:none;font-weight:650;padding:.8rem 1.4rem;border-radius:3px}
+.button:hover{background:var(--mark);color:#fff}
+
+/* The hero: fifteen turns of speech, coloured by voice, become three sections of minutes. */
+.flow{width:100%;max-width:40rem;margin-inline:auto}
+.flow svg{width:100%;height:auto;display:block;overflow:visible}
+.flow text{font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--ink)}
+.flow .small{font-size:13px;font-weight:500;fill:var(--soft)}
+.flow .title{font:700 17px Georgia,serif}
+.flow figcaption{font-size:.9375rem;line-height:1.5;color:var(--soft);margin-top:1rem;max-width:56ch}
+.turn{rx:4px}
+@media (prefers-reduced-motion:no-preference){
+  .turn{animation:speak .4s var(--ease) calc(.15s + var(--i)*.09s) backwards}
+  .thread{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .9s var(--ease) calc(1.6s + var(--i)*.12s) forwards}
+  .section{animation:appear .5s var(--ease) calc(2.1s + var(--i)*.15s) backwards}
+  .button,.cmd button{transition:background-color .1s,transform .1s var(--ease)}
+  .button:active,.cmd button:active{transform:scale(.97)}
+}
+@keyframes speak{from{opacity:0;transform:translateX(-8px)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes appear{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.thread{stroke-dasharray:none}html{scroll-behavior:auto}}
+
+.how{background:var(--sheet);border-block:1px solid var(--rule);padding-block:4.5rem}
+.how .intro{margin-top:1rem;font-size:1.15rem}
+.how .cols{display:grid;gap:3rem;margin-top:3rem}
+.steps{list-style:none;display:grid;gap:1.75rem;counter-reset:s}
+.steps li{position:relative;padding-left:3.5rem;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-.2rem;width:2.3rem;height:2.3rem;border-radius:50%;display:grid;place-items:center;border:2px solid var(--mark);font:700 1rem Georgia,serif;color:var(--mark)}
+.steps p{margin-top:.3rem;max-width:52ch}
+.local{display:inline-block;font-size:.8125rem;font-weight:650;letter-spacing:.02em;color:var(--v3);border:1px solid currentColor;border-radius:2rem;padding:.05rem .6rem;margin-left:.4rem;vertical-align:.15em}
+.minutes{background:#fff;border:1px solid var(--rule);box-shadow:0 1px 0 var(--rule),0 12px 30px -18px rgba(34,48,60,.35);padding:1.6rem 1.75rem;font:400 .9375rem/1.55 Georgia,"Times New Roman",serif;align-self:start}
+.minutes h3{font-size:1.05rem;text-decoration:underline;text-underline-offset:.2em;margin:1.1rem 0 .4rem}
+.minutes h3:first-of-type{margin-top:.6rem}
+.minutes p{margin-top:.35rem}
+.minutes .head{font-size:.875rem;color:var(--soft);border-bottom:1px solid var(--rule);padding-bottom:.6rem}
+.minutes table{border-collapse:collapse;margin-top:.5rem;font-size:.875rem;width:100%}
+.minutes th,.minutes td{text-align:left;padding:.25rem .5rem;border-bottom:1px solid var(--rule)}
+.minutes th{border-bottom:2px solid var(--v1)}
+.note{font-size:.9375rem;line-height:1.5;color:var(--soft);margin-top:1rem;max-width:44ch}
+
+.many{padding-block:4.5rem}
+.many .intro{margin-top:1rem;font-size:1.15rem}
+.many dl{display:grid;gap:2rem 3.5rem;margin-top:2.5rem}
+.many dt{font:700 1.15rem Georgia,serif}
+.many dd{margin-top:.3rem;max-width:54ch}
+
+.install{background:var(--ink);color:#eef1f3;padding-block:4.5rem;--mark:#f0a27c}
+.install a:hover{color:var(--mark)}
+.install h2,.install h3{color:#fff}
+.install .intro{margin-top:1rem;font-size:1.15rem}
+.install .clone{margin-top:1.5rem;max-width:38rem}
+.install .cols{display:grid;gap:3rem;margin-top:2.75rem}
+.install .cols>*{min-width:0}
+.install h3{font-size:1.4rem}
+.install h3+p{margin-top:.5rem}
+.tasks{list-style:none;display:grid;gap:1.75rem;margin-top:1.5rem}
+.tasks p,.hand p{margin-top:.5rem;max-width:54ch}
+.tasks b{font-weight:700}
+.hand .next{margin-top:1.25rem}
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;margin-top:.75rem;background:#16212b;border-radius:4px}
+.cmd pre{padding:1rem 1.1rem;overflow-x:auto;line-height:1.65;color:#fff}
+.cmd.wraps pre{white-space:pre-wrap}
+.cmd button{font:650 .875rem/1 system-ui,sans-serif;color:var(--ink);background:#e8dfcc;border:0;border-radius:0 4px 4px 0;width:5.5rem;min-height:2.75rem;cursor:pointer}
+.cmd button:hover{background:#fff}
+.cmd button.done{background:#cfe0b8}
+
+footer{padding-block:2rem 2.5rem;color:var(--soft);font-size:.9375rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:.5rem 2rem;justify-content:space-between}
+
+@media (min-width:60rem){
+  .welcome{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:3rem}
+  .how .cols{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
+  .minutes{position:sticky;top:2rem}
+  .many dl{grid-template-columns:1fr 1fr}
+  .install .cols{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#accueil">Aller au contenu</a>
+<header class="wrap top">
+  <strong>Assistant de réunion</strong>
+  <nav aria-label="Principale"><ul>
+    <li><a href="#comment">Comment ça marche</a></li>
+    <li><a href="#intervenants">Nombreux intervenants</a></li>
+    <li><a href="#installation">Installation</a></li>
+    <li><a href="https://github.com/nioto22/minuscropique-assistant-reunion">GitHub</a></li>
+  </ul></nav>
+</header>
+
+<main>
+<section id="accueil" class="wrap welcome" aria-labelledby="t-accueil">
+  <div>
+    <h1 id="t-accueil">Quinze prises de parole, cinq personnes. <span>Un compte rendu par sujet.</span></h1>
+    <p class="lead">Un enregistrement de réunion devient un compte rendu à relire, sur votre ordinateur. Conçu pour les réunions d'associations avec de nombreux intervenants.</p>
+    <p class="actions"><a class="button" href="#installation">Installer</a> <a href="#comment">Voir comment ça marche</a></p>
+  </div>
+  <figure class="flow">
+    <svg viewBox="0 0 640 400" role="img" aria-label="À gauche, quinze prises de parole de cinq personnes, dans l'ordre de la réunion. À droite, le compte rendu qui en sort : trois sections, cotisations, arrosage et fête des semis.">
+      <text class="small" x="0" y="16">Dans l'ordre de la réunion</text>
+      <g>
+        <rect class="turn" style="--i:0;fill:var(--v1)" x="0" y="30" width="150" height="16"/>
+        <rect class="turn" style="--i:1;fill:var(--v2)" x="0" y="52" width="120" height="16"/>
+        <rect class="turn" style="--i:2;fill:var(--v3)" x="0" y="74" width="135" height="16"/>
+        <rect class="turn" style="--i:3;fill:var(--v2)" x="0" y="96" width="70" height="16"/>
+        <rect class="turn" style="--i:4;fill:var(--v1)" x="0" y="118" width="160" height="16"/>
+        <rect class="turn" style="--i:5;fill:var(--v2)" x="0" y="140" width="55" height="16"/>
+        <rect class="turn" style="--i:6;fill:var(--v1)" x="0" y="162" width="60" height="16"/>
+        <rect class="turn" style="--i:7;fill:var(--v4)" x="0" y="184" width="125" height="16"/>
+        <rect class="turn" style="--i:8;fill:var(--v5)" x="0" y="206" width="140" height="16"/>
+        <rect class="turn" style="--i:9;fill:var(--v1)" x="0" y="228" width="105" height="16"/>
+        <rect class="turn" style="--i:10;fill:var(--v3)" x="0" y="250" width="155" height="16"/>
+        <rect class="turn" style="--i:11;fill:var(--v4)" x="0" y="272" width="130" height="16"/>
+        <rect class="turn" style="--i:12;fill:var(--v5)" x="0" y="294" width="85" height="16"/>
+        <rect class="turn" style="--i:13;fill:var(--v3)" x="0" y="316" width="145" height="16"/>
+        <rect class="turn" style="--i:14;fill:var(--v1)" x="0" y="338" width="115" height="16"/>
+      </g>
+      <g fill="none" stroke="#b9ad97" stroke-width="2">
+        <path class="thread" style="--i:0" pathLength="1" d="M170 85 C 260 85, 300 92, 372 92"/>
+        <path class="thread" style="--i:1" pathLength="1" d="M170 203 C 260 203, 300 192, 372 192"/>
+        <path class="thread" style="--i:2" pathLength="1" d="M170 291 C 260 291, 300 286, 372 286"/>
+      </g>
+      <g>
+        <rect x="380" y="30" width="260" height="350" fill="#fff" stroke="#e4dccb"/>
+        <text class="title" x="400" y="60">Compte rendu</text>
+        <g class="section" style="--i:0"><text x="400" y="96">Cotisations</text><text class="small" x="400" y="118">Décision : 15 € par famille</text><text class="small" x="400" y="138">Suite : Mehdi, avant fin mars</text></g>
+        <g class="section" style="--i:1"><text x="400" y="196">Arrosage cet été</text><text class="small" x="400" y="218">Tableau : qui arrose quel jour</text><text class="small" x="400" y="238">Mercredi, dimanche : à pourvoir</text></g>
+        <g class="section" style="--i:2"><text x="400" y="290">Fête des semis</text><text class="small" x="400" y="312">Samedi 25 avril, 10 h – 17 h</text><text class="small" x="400" y="332">Piste : un troc de graines</text></g>
+      </g>
+    </svg>
+    <figcaption>La réunion fictive de la démo : cinq bénévoles d'un jardin partagé, lus par une voix de synthèse. Chaque bande est une prise de parole, sa couleur une personne.</figcaption>
+  </figure>
+</section>
+
+<section id="comment" class="how" aria-labelledby="t-comment">
+  <div class="wrap">
+    <h2 id="t-comment">Comment ça marche</h2>
+    <p class="intro">Un clic après avoir déposé l'enregistrement, ou enregistré au micro. Chaque étape s'affiche dès qu'elle est prête.</p>
+    <div class="cols">
+      <ol class="steps">
+        <li><h3>Transcrire <span class="local">sur votre ordinateur</span></h3><p>Whisper écrit ce qui a été dit. Ce qu'il invente sur un silence ou répète en boucle est écarté.</p></li>
+        <li><h3>Nettoyer <span class="local">sur votre ordinateur</span></h3><p>Les « euh », les mots bégayés et les lignes répétées partent, sans modèle de langue.</p></li>
+        <li><h3>Corriger</h3><p>Un modèle de langue répare les mots mal reconnus et donne la même graphie à chaque nom. Vous lui indiquez les prénoms et les mots de l'association. Il rend la liste de ce qu'il a changé, et une correction qui raccourcit le texte est refusée.</p></li>
+        <li><h3>Rédiger</h3><p>Un sous-titre par sujet, avec la décision et le vote s'ils ont eu lieu, puis les décisions, un tableau des actions et les questions diverses. Ce qui est douteux est suivi de « (?) ».</p></li>
+        <li><h3>Mettre en page</h3><p>Pour une association : les présents et les excusés, la prochaine réunion, un HTML, un PDF et le brouillon du mail d'envoi. Rien n'est envoyé : vous relisez d'abord.</p></li>
+      </ol>
+      <figure>
+        <div class="minutes" lang="fr">
+          <p class="head"><strong>Compte rendu de la réunion du 14 mars 2026</strong><br>Présents (5) : Claire, Mehdi, Sophie, Jean-Paul, Nadia. Excusés (1) : Luc.</p>
+          <h3>Arrosage cet été</h3>
+          <p>Un membre propose d'arroser le lundi et le jeudi soir. Nadia prend le mardi, ce qui est confirmé, et Sophie le samedi matin. Personne n'a encore été trouvé pour le mercredi et le dimanche. Il est convenu de passer un message sur le groupe pour trouver deux volontaires.</p>
+          <h3>Actions</h3>
+          <table><thead><tr><th>Action</th><th>Responsable</th><th>Échéance</th></tr></thead><tbody>
+            <tr><td>Envoyer l'appel à cotisation</td><td>Mehdi</td><td>avant la fin du mois</td></tr>
+            <tr><td>Appeler la mairie pour réserver la salle en cas de pluie pour la fête des semis</td><td>non précisé</td><td>lundi</td></tr>
+          </tbody></table>
+        </div>
+        <figcaption class="note">Extrait du compte rendu que la démo a produit avec Claude. Personne n'a dit son nom en proposant de prendre les lundis et les jeudis : le compte rendu écrit donc « un membre ». Mehdi, lui, est nommé : on l'appelle par son prénom quand on lui confie l'appel à cotisation.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="intervenants" class="wrap many" aria-labelledby="t-intervenants">
+  <h2 id="t-intervenants">Fait pour une salle pleine</h2>
+  <p class="intro">Whisper ne dit pas qui parle. Avec quinze personnes et un seul micro au milieu de la table, reconnaître les voix se trompe souvent. L'assistant est donc construit pour s'en passer.</p>
+  <dl>
+    <div><dt>Par sujet, pas par personne</dt><dd>Ce qui a été dit d'un sujet à plusieurs moments de la réunion se retrouve dans la même section.</dd></div>
+    <div><dt>Personne n'est cité au hasard</dt><dd>Une parole ou une tâche n'est attribuée à quelqu'un que si son nom est prononcé. Sinon, le compte rendu écrit « il a été proposé ».</dd></div>
+    <div><dt>Les présents, saisis à la main</dt><dd>Ils sont comptés et mis en tête du compte rendu. Ils ne sont pas transmis au modèle de langue.</dd></div>
+    <div><dt>Où vont vos données</dt><dd>Par défaut, la transcription et la rédaction se font sur votre ordinateur, avec Whisper et Ollama. Claude et les API compatibles OpenAI sont possibles. La page indique alors que la transcription sort de l'ordinateur. L'audio, lui, ne quitte jamais l'ordinateur.</dd></div>
+  </dl>
+</section>
+
+<section id="installation" class="install" aria-labelledby="t-installation">
+  <div class="wrap">
+    <h2 id="t-installation">Installation</h2>
+    <p class="intro">Il faut Git, Python 3.12 ou plus récent et ffmpeg. Le mode démo ne demande ni compte ni clé. Pour le compte rendu : Ollama, Claude Code, ou une clé d'API compatible OpenAI.</p>
+    <div class="cmd clone"><pre><code>git clone https://github.com/nioto22/minuscropique-assistant-reunion.git assistant-reunion
+cd assistant-reunion</code></pre></div>
+    <div class="cols">
+      <div>
+        <h3>Avec un assistant de code</h3>
+        <p>Ouvrez Claude Code, ou un assistant semblable, dans le dossier cloné. Deux consignes du dépôt le guident.</p>
+        <ol class="tasks">
+          <li><b>D'abord, installer</b>
+            <p>Il vérifie la machine, installe, lance les tests et la démo, sans rien envoyer en ligne. <a href="prompts/install.md">Lire la consigne d'installation</a></p>
+            <div class="cmd wraps"><pre><code>Lis docs/prompts/install.md et suis-le.</code></pre></div></li>
+          <li><b>Ensuite, configurer</b>
+            <p>Il vous aide à choisir où le texte peut aller, règle le gabarit de l'association et écrit un petit lanceur. Vos clés restent hors de la discussion. <a href="prompts/configure.md">Lire la consigne de configuration</a></p>
+            <div class="cmd wraps"><pre><code>Lis docs/prompts/configure.md et suis-le.</code></pre></div></li>
+        </ol>
+      </div>
+      <div class="hand">
+        <h3>À la main</h3>
+        <p>Ces commandes installent l'assistant et transcrivent la réunion fictive, sans modèle de langue. Le premier lancement télécharge le modèle Whisper (environ 1,6 Go).</p>
+        <div class="cmd"><pre><code>python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+REUNION_LLM=aucun \
+  .venv/bin/assistant-reunion --demo</code></pre></div>
+        <p class="next">Ensuite, <code>.venv/bin/assistant-reunion</code> ouvre l'application sur <code>http://127.0.0.1:7860</code>. Sur un Mac Apple Silicon, la transcription passe par mlx-whisper. Ailleurs, elle passe par faster-whisper, qui n'a été essayé que sur un Mac : Linux et Windows ne sont pas testés.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>Libre, sous <a href="https://github.com/nioto22/minuscropique-assistant-reunion/blob/main/LICENSE">licence MIT</a>. Extrait audio de la démo sous CC BY 4.0 (<a href="https://github.com/nioto22/minuscropique-assistant-reunion/blob/main/src/reunion/demo/CREDITS.md">crédits</a>).</span><span>Enregistrer une réunion demande l'accord de toutes les personnes présentes.</span></div></footer>
+
+<script>
+// Copy buttons exist only where the clipboard does; without JavaScript the commands stay selectable.
+if (navigator.clipboard) for (const box of document.querySelectorAll(".cmd")) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Copier";
+  button.setAttribute("aria-live", "polite");
+  button.onclick = async () => {
+    const ok = await navigator.clipboard.writeText(box.querySelector("code").textContent).then(() => true, () => false);
+    button.textContent = ok ? "Copié" : "Échec";
+    button.classList.toggle("done", ok);
+    setTimeout(() => { button.textContent = "Copier"; button.classList.remove("done"); }, 2000);
+  };
+  box.append(button);
+}
+</script>
+</body>
+</html>
